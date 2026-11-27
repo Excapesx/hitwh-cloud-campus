@@ -1,4 +1,6 @@
-import { boundary, coast, siteLayouts, wingPlans, familySites, streets, footpaths, lakePlans } from './campus-plan.js';
+import { boundary, coast, siteLayouts, wingPlans, familySites, willowSites, streets, footpaths, lakePlans } from './campus-plan.js';
+import { namedPonds } from './campus-landscape.js';
+import { polygonDistance } from './footprint.js';
 
 export const gateScale = .44;
 export const mainScale = {x:1.19, y:.82, z:.64};
@@ -61,8 +63,8 @@ function taper(t) {
 function naturalHeight(x,z) {
   const coastalRise=taper((x+283)/144);
   const rearSlope=29.5*taper((116-z)/292)*coastalRise;
-  const hillMask=taper((x+24)/40)*Math.exp(-(((x-32)/58)**2+((z-28)/48)**2));
-  const centralHill=hillMask*(6.5+2.7*Math.sin((x-11)*.095)*Math.cos((z-28)*.085));
+  const hillMask=taper((x+14)/35)*Math.exp(-(((x-30)/43)**2+((z-6)/37)**2));
+  const centralHill=hillMask*(5.3+1.5*Math.sin((x-11)*.095)*Math.cos((z-11)*.085));
   const dormRidge=14.2*taper((x-66)/42)*taper((16-z)/44)*taper((z+198)/55);
   const northHill=52*Math.exp(-(((x-80)/85)**2+((z+274)/63)**2))*taper((-z-192)/60);
   return Math.max(0,rearSlope+centralHill+dormRidge,northHill);
@@ -70,14 +72,11 @@ function naturalHeight(x,z) {
 
 function lakeEdge(x,z,{points,minX,maxX,minZ,maxZ}) {
   if(x<minX-6||x>maxX+6||z<minZ-6||z>maxZ+6)return Infinity;
-  let nearest=Infinity,wet=false;
-  for(let i=0,j=points.length-1;i<points.length;j=i++) {
-    const a=points[j],b=points[i],dx=b.x-a.x,dz=b.z-a.z;
-    if((a.z>z)!==(b.z>z)&&x<a.x+dx*(z-a.z)/dz)wet=!wet;
-    const t=Math.min(1,Math.max(0,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)));
-    nearest=Math.min(nearest,Math.hypot(x-a.x-t*dx,z-a.z-t*dz));
-  }
-  return wet?-nearest:nearest;
+  return polygonDistance(x,z,points);
+}
+
+export function nearWater(x,z,margin=0) {
+  return lakes.some(lake=>lakeEdge(x,z,lake)<margin);
 }
 
 export function height(x,z) {
@@ -93,7 +92,7 @@ export const roadLines = streets.map(([name,width,points]) => ({name,width,point
 roadLines.push({name:'南门中轴路',width:axisLayout.avenueWidth,
   points:[displayLayout.plazaEnd,145,campusAxis.length-16*gateScale].map(distance=>campusAxis.at(distance))});
 export const paths = footpaths.map(line=>line.map(point));
-export const lakes = lakePlans.map(([name,path])=>{
+export const lakes = [...lakePlans,...namedPonds].map(([name,path])=>{
   const points=path.map(point);
   return {name,points,level:Math.min(...points.map(p=>naturalHeight(p.x,p.z)))+.37,
     minX:Math.min(...points.map(p=>p.x)),maxX:Math.max(...points.map(p=>p.x)),
@@ -107,7 +106,7 @@ const catalog = [
   ['gong','功学楼（G楼）','study',5],
   ['ning','宁学楼（N楼）','study',5,'ning'],
   ['library','图书馆','study',5,'library'],
-  ['wanghai','望海楼','study',5],
+  ['wanghai','探海楼','study',5],
   ['boB','博学楼B','study',5],
   ['zhi','大学生创新创业基地','study',2],
   ['activity','大学生活动中心','study',3],
@@ -120,6 +119,7 @@ const catalog = [
   ['racing','赛车训练场','sport',1,'court'],
   ['training','拓展训练场','sport',1,'court'],
   ['xuezi','学子餐厅','life',4],
+  ['xueziService','学子餐厅配套服务点','life',1],
   ['xueyuan','学苑餐厅','life',3],
   ['d1','1公寓（紫荆楼）','life',6],
   ['d2','2公寓（紫薇楼）','life',6],
@@ -153,12 +153,14 @@ const catalog = [
   ['zheF','哲学楼F','study',4],
   ['test','车辆实验室','study',3],
   ['water','综合拖曳水池','study',2],
+  ['historyHall','校史馆','study',2],
+  ['graphite','石墨研发中心','study',3],
   ['printing','打印厂','life',2],
   ['incubator','创新创业园','study',3,'courtyard'],
   ['doorSouth','南门','gate',1,'gate'],
   ['doorEast','东门','gate',1,'gate'],
   ['doorWest','西门','gate',1,'gate'],
-  ['doorNorth','西北侧门','gate',1,'gate']
+  ['doorNorth','西南门','gate',1,'gate']
 ];
 export const buildings = catalog.map(([id,name,kind,floors,shape='block'])=>{
   const [x,z,w,d,heading]=siteLayouts[id];
@@ -167,6 +169,10 @@ export const buildings = catalog.map(([id,name,kind,floors,shape='block'])=>{
 for(const [i,x,z,w,d] of familySites) {
   buildings.push({id:'family'+i,name:'林苑家属区 '+i+'号楼',kind:'life',x,z,w,d,yaw:.06,
     floors:4,shape:'block',minor:true});
+}
+for(const [i,x,z,w,d,heading] of willowSites){
+  buildings.push({id:'willow'+i,name:'柳苑 '+i+'号楼',kind:'life',x,z,w,d,yaw:heading*Math.PI/180,
+    floors:2,shape:'block',minor:true});
 }
 export const categoryNames={study:'教学科研',life:'生活服务',sport:'运动场地',gate:'校园出入口'};
 export const tourIds=['doorSouth','main','stadium','xuezi','library','ning'];

@@ -1,5 +1,6 @@
-import { axisTreeSites, buildings, campusAxis, displayLayout, height, inside, lakes, outline } from './campus-data.js';
-import { footprintBounds } from './footprint.js';
+import { axisTreeSites, buildings, campusAxis, displayLayout, height, inside, nearWater, outline } from './campus-data.js';
+import { footprintBounds, polygonDistance } from './footprint.js';
+import { solarPlots, treeGroves } from './campus-landscape.js';
 import { distanceToRoad } from './model.js';
 
 const streetForms = {
@@ -18,10 +19,10 @@ const streetForms = {
   '科苑环路': 'courtyard',
   '西南支路': 'plane',
   '学子路': 'avenue',
-  '学子林北路': 'avenue',
+  '探海路': 'avenue',
   '东侧道路': 'avenue',
   '中区道路': 'avenue',
-  '生活区道路': 'courtyard',
+  '观海路': 'courtyard',
   '环山路': 'pine',
   '福山路': 'pine',
   '滨海接线': 'pine'
@@ -57,9 +58,8 @@ export function plantCampusTrees(T, models, {roads, walkways, colliders, landmar
   const foliageSites = [];
   const mapRoads = roads.flatMap(segments);
   const walkwayLines = walkways.flatMap(segments);
-  const lakeAreas = lakes;
   const courts = buildings.filter(b => ['stadium', 'court'].includes(b.shape) || b.id === 'racing');
-  const plantingAreas = [...lakeAreas, ...courts.map(footprintBounds)];
+  const plantingAreas = [...courts, ...solarPlots].map(footprintBounds);
   const buildingAreas = landmarks.filter(entry => entry.spec?.kind !== 'sport' && entry.spec?.kind !== 'gate')
     .flatMap(entry => entry.faces.map(footprintBounds));
   // Use the built model's solid envelopes, including photo-model wings and columns.
@@ -88,12 +88,12 @@ export function plantCampusTrees(T, models, {roads, walkways, colliders, landmar
   const extents = new T.Box3();
   const margin = .40;
 
-  function candidate(form, x, z, size, heading, street = null, side = 0) {
+  function candidate(form, x, z, size, heading, street = null, side = 0, spacing = 3.8) {
     if (!inside(x, z) || filledByPlaza(campusAxis.project(x, z))) return null;
-    if (plantingAreas.some(area => inArea(x, z, area, .9))) return null;
+    if (nearWater(x,z,1.08) || plantingAreas.some(area => inArea(x, z, area, .9))) return null;
     if (mapRoads.some(line => closeToLine(x, z, line, 1.82)) ||
         walkwayLines.some(line => closeToLine(x, z, line, .65))) return null;
-    if (foliageSites.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < 3.8 ** 2)) return null;
+    if (foliageSites.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < spacing ** 2)) return null;
 
     const model = models[form];
     const y = height(x, z) - .11;
@@ -169,16 +169,21 @@ export function plantCampusTrees(T, models, {roads, walkways, colliders, landmar
     }
   }
 
-  // Keep other silhouettes off the verge. Use rounded trees at the lakes and
-  // buildings, and pine groups on the upper slope behind the teaching area.
-  for (const distance of [73, 84, 94]) for (const side of [-1, 1]) {
-    const {x, z} = campusAxis.at(distance, side * 36);
-    if (mapRoads.some(line => closeToLine(x, z, line, 6.5))) continue;
-    const site = candidate('courtyard', x, z, 5.8, campusAxis.yaw + .6);
-    if (site) foliageSites.push(site);
+  for(const {form,count,size,area} of treeGroves) {
+    const polygon=area.map(([x,z])=>({x,z}));
+    const bounds=footprintBounds({polygon});
+    const target=foliageSites.length+count;
+    for(let attempt=0;attempt<count*8&&foliageSites.length<target;attempt++) {
+      const x=bounds.minX+random()*(bounds.maxX-bounds.minX);
+      const z=bounds.minZ+random()*(bounds.maxZ-bounds.minZ);
+      if(polygonDistance(x,z,polygon)>=0)continue;
+      const sizeAtPoint=size[0]+random()*(size[1]-size[0]);
+      const site=candidate(form,x,z,sizeAtPoint,random()*2*Math.PI,null,0,Math.max(2.8,sizeAtPoint*.53));
+      if(site)foliageSites.push(site);
+    }
   }
 
-  const target = foliageSites.length + 420;
+  const target = foliageSites.length + 180;
   for (let attempt = 0; attempt < 25000 && foliageSites.length < target; attempt++) {
     const x = minX + (maxX - minX) * random();
     const z = minZ + (maxZ - minZ) * random();
@@ -188,7 +193,7 @@ export function plantCampusTrees(T, models, {roads, walkways, colliders, landmar
         Math.abs(axis.lateral) < 24) continue;
     const hill = z < -72 && height(x, z) > 24;
     const enclosed = buildingAreas.some(area => inArea(x, z, area, 15)) ||
-      lakeAreas.some(area => inArea(x, z, area, 20));
+      nearWater(x,z,20);
     const form = hill && !enclosed ? 'pine' : 'courtyard';
     const size = (form === 'pine' ? 4.5 : 3.9) + random() * 2.5;
     const site = candidate(form, x, z, size, random() * 2 * Math.PI);

@@ -94,6 +94,15 @@ function init(T, PointerLockControls) {
     const footprint={x,z,w,d,yaw};
     colliders.push({...footprint,...footprintBounds(footprint),minY:y,maxY:y+h});
   }
+  function addOutline(entry,polygon,y,h) {
+    const extents=footprintBounds({polygon});
+    const face={...extents,polygon,top:y+h,
+      x:(extents.minX+extents.maxX)/2,z:(extents.minZ+extents.maxZ)/2,
+      w:extents.maxX-extents.minX,d:extents.maxZ-extents.minZ};
+    colliders.push({...face,minY:y,maxY:y+h});
+    entry.faces.push(face);
+    entry.top=Math.max(entry.top,y+h);
+  }
   function landmark(name,code,description,x,z,kind='study',priority=2) {
     const entry={name,code,description,x,z,kind,priority,top:height(x,z),faces:[]};
     landmarks.push(entry);
@@ -151,7 +160,7 @@ function init(T, PointerLockControls) {
     hip(entry,x,y+h,z,w+.5,d+.5,roofHeight,yaw);
   }
 
-  const {field,roads,walkways}=buildCampus({T,m,mesh,box,disc,paving,landmark,registerMesh,block,piece,hip,addCollider});
+  const {field,roads,walkways}=buildCampus({T,m,mesh,box,disc,paving,landmark,registerMesh,block,piece,hip,addCollider,addOutline});
   const temp = new T.Object3D();
   const windowMesh = new T.InstancedMesh(boxGeometry,m.windows,windowPieces.length);
   windowPieces.forEach(([x,y,z,w,h,d,yaw],i) => {
@@ -451,7 +460,11 @@ function init(T, PointerLockControls) {
   const mapScale=Math.min((map.width-18)/(bounds.maxX-bounds.minX),(map.height-18)/(bounds.maxZ-bounds.minZ));
   const mx=x=>map.width/2+(x-(bounds.minX+bounds.maxX)/2)*mapScale;
   const mz=z=>map.height/2+(z-(bounds.minZ+bounds.maxZ)/2)*mapScale;
-  function mapRect(ctx,{x,z,w,d,yaw=0}) {
+  function mapRect(ctx,{x,z,w,d,yaw=0,polygon}) {
+    if(polygon){
+      ctx.beginPath();polygon.forEach((p,i)=>i?ctx.lineTo(mx(p.x),mz(p.z)):ctx.moveTo(mx(p.x),mz(p.z)));
+      ctx.fill();return;
+    }
     ctx.save();ctx.translate(mx(x),mz(z));ctx.rotate(-yaw);
     ctx.fillRect(-w*mapScale/2,-d*mapScale/2,w*mapScale,d*mapScale);ctx.restore();
   }
@@ -498,8 +511,8 @@ function init(T, PointerLockControls) {
 
   // 目录、地标聚焦与原图对照：只做镜头定位，不提供未经测绘的导航距离。
   let filter='all',lastFocus=null,toastTimer;
-  const selection=new T.Mesh(new T.RingGeometry(1,1.045,64),new T.MeshBasicMaterial({color:0xf3c46a,side:T.DoubleSide}));
-  selection.rotation.x=-Math.PI/2;selection.visible=false;scene.add(selection);
+  const selection=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:0xf3c46a,side:T.DoubleSide}));
+  selection.visible=false;scene.add(selection);
   canvas.tabIndex=0;
   canvas.setAttribute('aria-label','校园三维画面，方向键旋转，Home 复位，加减号缩放；建筑也可通过目录选择。');
   function notify(text) { clearTimeout(toastTimer);el('toast').textContent=text;el('toast').hidden=false;toastTimer=setTimeout(()=>el('toast').hidden=true,3500); }
@@ -579,8 +592,18 @@ function init(T, PointerLockControls) {
     viewingAxis=false;el('axisView').hidden=entry.id!=='main';el('axisView').textContent='查看完整中轴线';
     el('detailTitle').textContent=entry.name;el('detailKind').textContent=categoryNames[entry.kind];el('detailDescription').textContent=entry.description;
     el('detail').hidden=false;el('card').hidden=true;
-    selection.position.set(entry.x,height(entry.x,entry.z)+.6,entry.z);
-    const size=Math.max(entry.spec.w,entry.spec.d)*.65;selection.scale.set(size,size,1);selection.visible=!['doorSouth','main'].includes(entry.id);
+    selection.visible=!['doorSouth','main'].includes(entry.id);
+    if(selection.visible) {
+      const size=Math.max(entry.spec.w,entry.spec.d)*.62;
+      const trace=new T.RingGeometry(size,size+.17,80).rotateX(-Math.PI/2);
+      const points=trace.attributes.position;
+      for(let i=0;i<points.count;i++) {
+        const x=entry.x+points.getX(i),z=entry.z+points.getZ(i);
+        points.setXYZ(i,x,height(x,z)+.43,z);
+      }
+      selection.geometry.dispose();
+      selection.geometry=trace;
+    }
     for(const button of el('buildingList').children)button.setAttribute('aria-pressed',String(button.dataset.id===entry.id));
   }
   function resetView() {

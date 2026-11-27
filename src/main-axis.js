@@ -217,10 +217,24 @@ export function buildMainAxis({T,mesh,registerMesh,addCollider},entry) {
     const g=new T.CircleGeometry(1,96);g.rotateX(-Math.PI/2);g.scale(rx,1,rz);g.translate(0,y,z);emit(g,material,false,false);
   }
   block(0,.03,14,41,.09,14,granite,false,false);
-  const forecourt=new T.Shape([[-26,29],[22,30],[23,41],[17,50],[9,56],[-8,58],[-18,51],[-24,43]]
+  const forecourt=new T.Shape([[-20.7,27.4],[19.9,27.4],[20.0,38],[16.7,45.3],[11.2,51.5],
+    [5.7,54.2],[-7.3,54.2],[-13.5,50.1],[-18.8,44.6],[-21.2,36]]
     .map(([x,z])=>new T.Vector2(x,-z)));
   const paving=new T.ShapeGeometry(forecourt).rotateX(-Math.PI/2).translate(0,.343,0);
   emit(paving,granite,false,false);
+  const sunCenter=45.7;
+  const plazaBand=surfaceMaterial(T,'paving',{color:0xb2a399,roughness:.94});
+  const plazaRay=surfaceMaterial(T,'paving',{color:0x8f8079,roughness:.94});
+  ellipse(sunCenter,11.05,8.75,plazaBand,.35);
+  for(let i=0;i<28;i++){
+    const a=2*Math.PI*i/28,b=a+Math.PI/28;
+    const points=[[Math.cos(a)*7.95,Math.sin(a)*6.22],
+      [Math.cos(b)*10.85,Math.sin(b)*8.55],[Math.cos(b+Math.PI/28)*7.95,Math.sin(b+Math.PI/28)*6.22]];
+    const ray=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)));
+    emit(new T.ShapeGeometry(ray).rotateX(-Math.PI/2).translate(0,.357,sunCenter),plazaRay,false,false);
+  }
+  ellipse(sunCenter,7.92,6.20,granite,.36);
+  ellipse(sunCenter,2.7,2.5,plazaRay,.365);
   buildColonnade({T,emit,block,worldSolid,trim,glow,granite});
   const promenadeStart=13,promenadeEnd=campusAxis.motto-axisLayout.plazaZ;
   block(0,.342,(promenadeStart+promenadeEnd)/2,axisLayout.promenadeWidth,.02,promenadeEnd-promenadeStart,granite,false,false);

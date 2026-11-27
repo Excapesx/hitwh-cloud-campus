@@ -8,3 +8,8 @@ node_modules/
 *.log
 .impeccable/review/
 .impeccable/questions/
+
+# Downloaded dependency archives and headless-browser caches
+*.tgz
+hit-name-crop-test*.png
+reference/verification-shots/.cdp*/

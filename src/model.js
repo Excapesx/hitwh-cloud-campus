@@ -1,8 +1,10 @@
-import { terrainOutline, coastLine, height, roadLines, paths, buildings, lakes } from './campus-data.js';
+import { terrainOutline, coastLine, height, roadLines, paths, buildings, lakes, nearWater } from './campus-data.js';
 import { sitePoint } from './footprint.js';
 import { buildSouthGate } from './south-gate.js';
 import { buildMainAxis } from './main-axis.js';
 import { createPhotoBuildingKit, photoBuildings } from './photo-buildings.js';
+import { gardenPaths, gardenPads, hedges, solarPlots } from './campus-landscape.js';
+import { surfaceMaterial } from './realism.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export function buildTerrain({T,mesh,box,m}) {
@@ -97,9 +99,8 @@ export function buildCampus(c) {
     }
     roads.push({name:line.name,width:line.width,curve});
   }
-  // 南门照片里的主路有连续浅色人行带。把同样的窄铺装延伸到环山路、
-  // 学子路和体育场周边，路缘与坡面之间形成清晰的步行尺度。
-  const sidewalkRows=new Set(['环山路','学子路','学子林北路','东侧道路','远遥路','学苑路','桃苑北路','桃苑南路','槐云路']);
+  // 只在影像可见的路段绘制两侧人行带，窄车道和楼体环路保留路缘。
+  const sidewalkRows=new Set(['环山路','学子路','探海路','东侧道路','远遥路','学苑路','桃苑北路','桃苑南路']);
   for(const line of roadLines) {
     if(!sidewalkRows.has(line.name))continue;
     const sidewalkWidth=line.width>5?1.25:1.05;
@@ -108,37 +109,58 @@ export function buildCampus(c) {
     ribbon(line.points,sidewalkWidth,m.path,.37,-offset);
   }
   const walkways=paths.map(path=>({width:1.45,curve:ribbon(path,1.45,m.path,.34)}));
+  const brick=surfaceMaterial(T,'paving',{color:0xb27f69,roughness:.94});
+  for(const [width,surface,points] of gardenPaths) {
+    const curve=ribbon(points.map(([x,z])=>({x,z})),width,surface==='brick'?brick:m.path,.34);
+    walkways.push({width,curve});
+  }
+  for(const [x,z,r,sides,surface] of gardenPads) {
+    const geo=new T.CircleGeometry(r,sides).rotateX(-Math.PI/2);
+    const points=geo.attributes.position;
+    for(let i=0;i<points.count;i++)points.setY(i,height(x+points.getX(i),z+points.getZ(i))+.39);
+    geo.computeVertexNormals();
+    mesh(geo,surface==='brick'?brick:m.path,x,0,z,false);
+  }
+  paving(-36,-43.08,31.7,1.93,m.curb,.285);
+  for(let i=0;i<18;i++)paving(-51+i*1.74,-43.09,.055,1.51,m.roadWhite,.306);
+  const pondWater=new T.MeshStandardMaterial({color:0x385c50,roughness:.37,metalness:.11});
   function lake({points,level}) {
     const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(p.x,0,p.z)),true,'centripetal');
     const polygon=curve.getPoints(100).slice(0,-1).map(p=>new T.Vector2(p.x,-p.z));
-    mesh(new T.TubeGeometry(curve,100,.16,6,true),m.stone,0,level+.095,0,false);
+    mesh(new T.TubeGeometry(curve,100,.095,6,true),m.stone,0,level+.055,0,false);
     const shape=new T.Shape(polygon);
-    const geo=new T.ShapeGeometry(shape,20);geo.rotateX(-Math.PI/2);mesh(geo,m.water,0,level,0,false);
+    const geo=new T.ShapeGeometry(shape,20);geo.rotateX(-Math.PI/2);mesh(geo,pondWater,0,level,0,false);
   }
   lakes.forEach(lake);
 
-  // 学子餐厅后方的照片可见一条红砖步道和连续白栏杆。它们与坡面共用
-  // height(x,z)，栏杆分段贴地，避免在起伏草坡上出现悬空的直线。
-  const hillWalk=[{x:-8,z:-44},{x:3,z:-41},{x:15,z:-36},{x:25,z:-30},{x:34,z:-24}];
-  walkways.push({width:1.9,curve:ribbon(hillWalk,1.9,m.path,.32)});
-  const fencePoints=hillWalk.map(p=>({x:p.x,z:p.z+1.2}));
-  function beamBetween(a,b,width,material) {
-    const start=new T.Vector3(a.x,a.y,a.z),end=new T.Vector3(b.x,b.y,b.z);
-    const vector=end.clone().sub(start),mid=start.clone().add(end).multiplyScalar(.5);
-    const geo=new T.BoxGeometry(width,width,vector.length());
-    geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),vector.normalize()));
-    mesh(geo,material,mid.x,mid.y,mid.z,false);
+  const hedgeParts=[];
+  const pathsForHedges=walkways.map(({curve,width})=>({
+    width,points:curve.getSpacedPoints(Math.ceil(curve.getLength()/.9))
+  }));
+  for(const points of hedges) {
+    const curve=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)));
+    for(const p of curve.getSpacedPoints(Math.ceil(curve.getLength()/.72))) {
+      if(nearWater(p.x,p.z,.6) || pathsForHedges.some(({points,width})=>
+        points.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<width/2+.67)))continue;
+      const shrub=new T.IcosahedronGeometry(1,0).scale(.62,.36,.58);
+      shrub.translate(p.x,height(p.x,p.z)+.27,p.z);
+      hedgeParts.push(shrub);
+    }
   }
-  for(let i=0;i<fencePoints.length;i++) {
-    const p=fencePoints[i],ground=height(p.x,p.z);
-    box(p.x,ground,p.z,.14,.86,.14,m.line,false);
-    if(i===0)continue;
-    const previous=fencePoints[i-1],previousGround=height(previous.x,previous.z);
-    for(const lift of [.35,.68]) beamBetween(
-      {x:previous.x,y:previousGround+lift,z:previous.z},
-      {x:p.x,y:ground+lift,z:p.z},.055,m.line
-    );
+  mesh(mergeGeometries(hedgeParts),new T.MeshStandardMaterial({color:0x546b38,roughness:.97}),0,0,0,false);
+  hedgeParts.forEach(part=>part.dispose());
+  const solarParts=[];
+  for(const {x,z,w,d,yaw,rows} of solarPlots) {
+    const columns=Math.floor(w/2.3);
+    for(let row=0;row<rows;row++) for(let col=0;col<columns;col++) {
+      const p=sitePoint(x,z,yaw,((col+.5)/columns-.5)*w,((row+.5)/rows-.5)*d);
+      const panel=new T.BoxGeometry(w/columns-.14,.12,Math.min(1.48,d/rows-.28));
+      panel.rotateX(-.33).rotateY(yaw).translate(p.x,height(p.x,p.z)+.61,p.z);
+      solarParts.push(panel);
+    }
   }
+  mesh(mergeGeometries(solarParts),new T.MeshStandardMaterial({color:0x283c4e,roughness:.47,metalness:.25}),0,0,0,false);
+  solarParts.forEach(part=>part.dispose());
 
   const buildPhotoBuilding=createPhotoBuildingKit(c);
   const fieldEntries=[];
