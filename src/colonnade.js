@@ -1,10 +1,12 @@
 import { campusAxis, colonnadeLayout as L, colonnadePoint } from './campus-data.js';
 import { surfaceMaterial } from './realism.js';
+import { colonnadeSteps, forecourt, podiumRiser, podiumTop } from './forecourt-layout.js';
 
 // 双排柱、独立石砌台座和连续曲面檐口。与主楼共用局部轴坐标。
 export function buildColonnade({T,emit,block,worldSolid,trim,glow,granite}) {
-  const e=(g,m,cast=true)=>emit(g,m,cast,false);
-  const b=(x,y,z,w,h,d,m=trim,cast=true,bevel=.015)=>block(x,y,z,w,h,d,m,cast,false,bevel);
+  const lift=podiumTop-.13;
+  const e=(g,m,cast=true)=>emit(g.translate(0,lift,0),m,cast,false);
+  const b=(x,y,z,w,h,d,m=trim,cast=true,bevel=.015)=>block(x,y+lift,z,w,h,d,m,cast,false,bevel);
   const stoneColors=[0x9da397,0xa6aba1,0x989f95,0xadb2a7];
   const ashlar=stoneColors.map(color=>surfaceMaterial(T,'stone',{color,roughness:.96}));
   const frieze=surfaceMaterial(T,'stone',{color:0x65716a,roughness:.76});
@@ -55,9 +57,13 @@ export function buildColonnade({T,emit,block,worldSolid,trim,glow,granite}) {
     }
     shaft.computeVertexNormals();shaft.translate(x,1.25+shaftHeight/2,z);e(shaft,trim);
     ring(x,4.66,z,.19,.025);capital(x,4.64,z);
-    worldSolid(x,.13,z,1.03,L.columnTop,1.03);
+    worldSolid(x,.13+lift,z,1.03,L.columnTop,1.03);
   }
-  band(.03,.1,-1.8,1.8,granite,false);band(.13,.08,-1.55,1.55,trim,false);
+  for(const [i,offset] of colonnadeSteps.entries()){
+    const y=forecourt.lower+i*podiumRiser-lift;
+    band(y,podiumRiser,-offset,offset,ashlar[2],false);
+    band(y+podiumRiser,.002,-offset,offset,granite,false);
+  }
   for(let i=0;i<L.pairs;i++) {
     const angle=-L.halfAngle+2*L.halfAngle*i/(L.pairs-1);
     for(const side of [-1,1]){const p=colonnadePoint(angle,side*L.rowOffset);column(p.x,p.z,i);}

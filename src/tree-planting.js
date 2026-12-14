@@ -1,6 +1,6 @@
 import { axisTreeSites, buildings, campusAxis, displayLayout, height, inside, nearWater, outline } from './campus-data.js';
 import { footprintBounds, polygonDistance } from './footprint.js';
-import { solarPlots, treeGroves } from './campus-landscape.js';
+import { mottoTreeSites, solarPlots, treeGroves } from './campus-landscape.js';
 import { distanceToRoad } from './model.js';
 
 const streetForms = {
@@ -28,6 +28,16 @@ const streetForms = {
   '滨海接线': 'pine'
 };
 const streetSizes = {plane: 6.8, avenue: 6.6, courtyard: 5.3, pine: 5.8};
+const pavedEntrances = [
+  {minX:-59.6,maxX:-44.5,minZ:-173.9,maxZ:-147.4}, // 图书馆通宽台阶与平台
+  {minX:-74.5,maxX:-66.9,minZ:-117,maxZ:-106.6},   // N 楼东门
+  {minX:-52.5,maxX:-41.2,minZ:-116.4,maxZ:-102.7}, // 大学生活动中心内院
+  {minX:-5.5,maxX:13.5,minZ:153.4,maxZ:163.4},
+  {minX:44.15,maxX:60.75,minZ:106.1,maxZ:123.55},
+  {minX:67.55,maxX:77.75,minZ:104.65,maxZ:110.0},
+  {minX:106.0,maxX:116.9,minZ:254.0,maxZ:276.0}, // 研学楼西侧前场
+  {minX:125.2,maxX:140.0,minZ:285.0,maxZ:289.0},
+];
 
 function segments({curve, width}) {
   const points = curve.getPoints(Math.max(8, Math.ceil(curve.getLength() / 2.5)));
@@ -49,8 +59,11 @@ function inArea(x, z, area, margin = 0) {
 
 function filledByPlaza({distance, lateral}) {
   const side = Math.abs(lateral);
-  const mainForecourt = distance > -10 && distance < campusAxis.colonnade + 5 && side < 38;
-  const displayForecourt = distance > displayLayout.distance - 12 && distance < displayLayout.distance + 14 && side < 21;
+  const mainForecourt = (distance > -10 && distance < 27.4 && side < 38) ||
+    (distance >= 27.4 && distance < 52 && side < 22) ||
+    (distance >= 52 && distance < campusAxis.colonnade + 5 && side < 14);
+  const displayForecourt = distance > displayLayout.distance - 12 &&
+    distance < displayLayout.plazaEnd && side < displayLayout.plazaWidth/2 + .85;
   return mainForecourt || displayForecourt;
 }
 
@@ -90,6 +103,7 @@ export function plantCampusTrees(T, models, {roads, walkways, colliders, landmar
 
   function candidate(form, x, z, size, heading, street = null, side = 0, spacing = 3.8) {
     if (!inside(x, z) || filledByPlaza(campusAxis.project(x, z))) return null;
+    if (pavedEntrances.some(area => inArea(x,z,area,.65))) return null;
     if (nearWater(x,z,1.08) || plantingAreas.some(area => inArea(x, z, area, .9))) return null;
     if (mapRoads.some(line => closeToLine(x, z, line, 1.82)) ||
         walkwayLines.some(line => closeToLine(x, z, line, .65))) return null;
@@ -121,11 +135,11 @@ export function plantCampusTrees(T, models, {roads, walkways, colliders, landmar
 
   // The South Gate avenue and both rows of the main axis use the same broad-crown form.
   const axisStreet = '南门中轴路';
-  function plantAxisPair(distance, lateral, size) {
+  function plantAxisPair(distance, lateral, size, spacing = 3.8) {
     for (const offset of [lateral, lateral + .7, lateral + 1.4]) {
       const pair = [-1, 1].map(side => {
         const point = campusAxis.at(distance, side * offset);
-        return candidate(streetForms[axisStreet], point.x, point.z, size, campusAxis.yaw + .15, axisStreet, side);
+        return candidate(streetForms[axisStreet], point.x, point.z, size, campusAxis.yaw + .15, axisStreet, side, spacing);
       });
       if (pair.every(Boolean)) {
         foliageSites.push(...pair);
@@ -136,7 +150,18 @@ export function plantCampusTrees(T, models, {roads, walkways, colliders, landmar
   for (const {distance, lateral} of axisTreeSites) {
     if (lateral > 0) plantAxisPair(distance, lateral, lateral < 10 ? 6.2 : 6);
   }
+  // Parallel rows remain continuous either side of the avenue beyond the lake.
+  for(const [i,distance] of [123,127,131,135,139,143,147,157,161,165,169,173].entries()){
+    plantAxisPair(distance,7.05,7.5+i%3*.38,3.05);
+    plantAxisPair(distance+1.25,12.05,7.0+i%4*.38,3.05);
+  }
   plantAxisPair(campusAxis.length - 12, 7.2, 6.8);
+  let mottoTrees=0;
+  for(const {distance,lateral,size,form,heading} of mottoTreeSites){
+    const point=campusAxis.at(distance,lateral);
+    const site=candidate(form,point.x,point.z,size,heading,null,0,2.7);
+    if(site){foliageSites.push(site);mottoTrees++;}
+  }
 
   // A single arc-length station defines both trees at that point on the road.
   for (const {name, width, curve} of roads) {
@@ -177,6 +202,8 @@ export function plantCampusTrees(T, models, {roads, walkways, colliders, landmar
       const x=bounds.minX+random()*(bounds.maxX-bounds.minX);
       const z=bounds.minZ+random()*(bounds.maxZ-bounds.minZ);
       if(polygonDistance(x,z,polygon)>=0)continue;
+      const {distance,lateral}=campusAxis.project(x,z);
+      if(distance>82&&distance<99&&Math.abs(lateral)<14)continue;
       const sizeAtPoint=size[0]+random()*(size[1]-size[0]);
       const site=candidate(form,x,z,sizeAtPoint,random()*2*Math.PI,null,0,Math.max(2.8,sizeAtPoint*.53));
       if(site)foliageSites.push(site);
@@ -223,7 +250,7 @@ export function plantCampusTrees(T, models, {roads, walkways, colliders, landmar
           extents.min.y < b.maxY && extents.max.y > b.minY)) wallIntersections++;
         if (fitX < 1 || fitZ < 1) shapedTrees++;
       }
-      return {trees: foliageSites.length, byForm, byRoad, roadIntrusions, walkwayIntrusions, wallIntersections, plazaIntrusions, shapedTrees};
+      return {trees: foliageSites.length, mottoTrees, byForm, byRoad, roadIntrusions, walkwayIntrusions, wallIntersections, plazaIntrusions, shapedTrees};
     }
   };
 }

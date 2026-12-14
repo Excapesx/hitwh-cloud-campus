@@ -6,8 +6,9 @@ import { createPhotoBuildingKit, photoBuildings } from './photo-buildings.js';
 import { gardenPaths, gardenPads, hedges, solarPlots } from './campus-landscape.js';
 import { surfaceMaterial } from './realism.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildSurroundings } from './surroundings.js';
 
-export function buildTerrain({T,mesh,box,m}) {
+export function buildTerrain({T,mesh,m,scene}) {
   const outline=terrainOutline;
   const shape=new T.Shape(outline.map(p=>new T.Vector2(p.x,-p.z)));
   const slab=new T.ExtrudeGeometry(shape,{depth:5,bevelEnabled:false});
@@ -54,13 +55,7 @@ export function buildTerrain({T,mesh,box,m}) {
   skirtGeo.setAttribute('position',new T.Float32BufferAttribute(skirtPositions,3));
   skirtGeo.setIndex(skirtIndices);skirtGeo.computeVertexNormals();
   mesh(skirtGeo,m.deepGrass,0,0,0,false);
-  // 海面在图面西侧；没有经纬度与测绘基准，不用场景尺寸推算距离。
-  const outside=new T.PlaneGeometry(3000,3000);outside.rotateX(-Math.PI/2);
-  mesh(outside,new T.MeshStandardMaterial({color:0xc8d0b9,roughness:1}),0,skirtBottom-.02,0,false);
-  const curve=new T.SplineCurve(coastLine.map(p=>new T.Vector2(p.x,-p.z)));
-  const coast=curve.getPoints(160),sea=new T.Shape();
-  sea.moveTo(-1600,1200);sea.lineTo(coast[0].x,coast[0].y);coast.forEach(p=>sea.lineTo(p.x,p.y));sea.lineTo(-1600,-1400);sea.closePath();
-  const seaGeo=new T.ShapeGeometry(sea);seaGeo.rotateX(-Math.PI/2);mesh(seaGeo,m.water,0,-5.2,0,false);
+  scene.add(...buildSurroundings({T,mesh},outline,coastLine));
 }
 
 export function buildCampus(c) {
@@ -123,7 +118,9 @@ export function buildCampus(c) {
   }
   paving(-36,-43.08,31.7,1.93,m.curb,.285);
   for(let i=0;i<18;i++)paving(-51+i*1.74,-43.09,.055,1.51,m.roadWhite,.306);
-  const pondWater=new T.MeshStandardMaterial({color:0x385c50,roughness:.37,metalness:.11});
+  paving(-58.92,-160.7,1.63,27.4,m.path,.34);
+  const pondWater=new T.MeshPhysicalMaterial({color:0x385c50,roughness:.29,metalness:.07,clearcoat:.5,clearcoatRoughness:.34});
+  pondWater.userData.water=true;
   function lake({points,level}) {
     const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(p.x,0,p.z)),true,'centripetal');
     const polygon=curve.getPoints(100).slice(0,-1).map(p=>new T.Vector2(p.x,-p.z));
@@ -164,10 +161,16 @@ export function buildCampus(c) {
 
   const buildPhotoBuilding=createPhotoBuildingKit(c);
   const fieldEntries=[];
+  const courtApron=new T.MeshStandardMaterial({color:0x8caa42,roughness:.94});
+  const courtBlue=new T.MeshStandardMaterial({color:0x277eae,roughness:.9});
+  const turfStripe=new T.MeshStandardMaterial({color:0x397c34,roughness:.96});
+  const standCanopy=new T.MeshStandardMaterial({color:0x36a7bc,roughness:.64,metalness:.08});
+  const practiceApron=new T.MeshStandardMaterial({color:0xa69b76,roughness:.98});
+  paving(4,158.4,19,10,practiceApron,.14);
   for(const spec of buildings) {
     const {name,id,x,z,w,d,yaw,floors,kind,shape,minor,wings}=spec;
     const photo=photoBuildings[id];
-    const desc=photo?`立面参考实景照片，包含${photo.detail}。位置和占地参考卫星图与校园总平面图。`:id==='stadium'?'跑道和球场按卫星图调整比例，西侧有顶看台和对侧露天看台参考实景照片。':id==='main'?'主楼的横向楼体、西配楼和后翼按卫星图校准。塔冠、立柱和雨棚参考实拍。主楼、弧形柱廊、校训石与南门沿同一条轴线布置。':id==='doorSouth'?'门体参考实景照片，保留中央大拱、两侧门廊、校名牌匾和敞开的铁艺门。':kind==='gate'?'校园总平面图标注的出入口。':
+    const desc=photo?`立面参考实景照片，包含${photo.detail}。位置和占地参考卫星图与校园总平面图。`:id==='stadium'?'红色跑道、草地足球场、西侧蓝色顶棚和黄色座席参考卫星图与航拍实景。':id==='volleyball'?'田径场东侧靠北的排球场。按卫星图恢复独立场地和场间通道。':id==='tennis'?'排球场南侧的九块网球场。按卫星图恢复蓝绿分区与场间通道。':id==='main'?'主楼的横向楼体、西配楼和后翼按卫星图校准。塔冠、立柱和雨棚参考实拍。主楼、弧形柱廊、校训石与南门沿同一条轴线布置。':id==='doorSouth'?'门体参考实景照片，保留中央大拱、两侧门廊、校名牌匾和敞开的铁艺门。':kind==='gate'?'校园总平面图标注的出入口。':
       name+'的位置和占地参考卫星图与校园总平面图，楼层与立面为示意。';
     const detail=id==='racing'?'按汽车训练场照片补充深色铺装、透空绿围网和侧边入口。':desc;
     const entry=landmark(name,id,detail,x,z,kind,['main','library','stadium','doorSouth'].includes(id)?0:minor?3:1);
@@ -215,6 +218,8 @@ export function buildCampus(c) {
       trackSurface(w/2-4.6,d/2-4.6,m.grass,.27);
       const halfPitchW=w*.285,halfPitchD=d*.28;
       registerMesh(paving(x,z,halfPitchW*2,halfPitchD*2,m.pitch,.3),entry);
+      const mowingWidth=halfPitchD/4;
+      for(let i=0;i<8;i+=2)paving(x,z-halfPitchD+(i+.5)*mowingWidth,halfPitchW*2,mowingWidth,turfStripe,.319);
       // 绿茵场线、球门和角旗让运动场从远处也能被识别成足球场。
       for(const xx of [-1,1])paving(x+xx*halfPitchW,z,.16,halfPitchD*2,m.line,.35);
       for(const zz of [-1,0,1])paving(x,z+zz*halfPitchD,halfPitchW*2,.16,m.line,.35);
@@ -250,7 +255,12 @@ export function buildCampus(c) {
         mesh(mergeGeometries(row),seatMaterials[i],x,0,z,false);
         for(const seat of row)seat.dispose();
       }
-      registerMesh(box(west-2.5,y+6.55,z,8.7,.25,standLength+1.6,m.roof),entry);
+      // Crown the long metal canopy across the short axis.
+      for(let i=0;i<12;i++){
+        const u=(i+.5)/12*2-1;
+        const panel=new T.BoxGeometry(.735,.14,standLength+1.6).rotateZ(Math.atan(-.13*u));
+        registerMesh(mesh(panel,standCanopy,west-2.5+u*4.35,y+6.63+.29*(1-u*u),z,false),entry);
+      }
       for(let n=0;n<8;n++){
         const p=z+(n/7-.5)*standLength;
         box(west-5.25,y+.15,p,.24,6.5,.24,m.light);
@@ -301,6 +311,28 @@ export function buildCampus(c) {
       registerMesh(mesh(mergeGeometries(rails).rotateY(yaw),color,x,y,z,false),entry);
       for(const rail of rails)rail.dispose();
       entry.faces.push({x,z,w,d,yaw});entry.top=y+1.6;
+    } else if(id==='volleyball'||id==='tennis') {
+      const volleyball=id==='volleyball';
+      const rows=volleyball?[[172,[-4.1,1.05]],[184.9,[-4,1.15,6.65,11.75]]]:
+        [198.2,213.1,228.0].map(row=>[row,[-3.0,4.25,11.2]]);
+      const width=volleyball?3.36:3.65,depth=volleyball?7.0:8.6;
+      for(const [row,centers] of rows)for(const center of centers){
+        registerMesh(paving(center,row,width+1,depth+1.65,courtApron,.145),entry);
+        registerMesh(paving(center,row,width,depth,courtBlue,.175),entry);
+        for(const side of [-1,1]){
+          paving(center+side*(width/2-.1),row,.071,depth-.2,m.line,.207);
+          paving(center,row+side*(depth/2-.1),width-.13,.071,m.line,.207);
+          paving(center,row+side*(volleyball?1.12:2.28),width-.11,.058,m.line,.207);
+          if(!volleyball)paving(center+side*(width/2-.52),row,.055,depth-.2,m.line,.209);
+          const postX=center+side*(width/2+.17);
+          box(postX,height(postX,row)+.16,row,.064,volleyball?1.06:.61,.064,m.steel,false);
+        }
+        if(!volleyball)paving(center,row,.060,4.55,m.line,.209);
+        const netHeight=volleyball?1.06:.61;
+        box(center,height(center,row)+.16+netHeight,row,width+.34,.036,.04,m.line,false);
+        box(center,height(center,row)+.16+netHeight*.63,row,width+.34,.035,.03,m.steel,false);
+      }
+      entry.faces.push({x,z,w,d,yaw});entry.top=y+1.24;
     } else if(shape==='court') {
       registerMesh(paving(x,z,w,d,id==='football'?m.pitch:m.blue,.18,yaw),entry);
       for(const xx of [-1,1]){

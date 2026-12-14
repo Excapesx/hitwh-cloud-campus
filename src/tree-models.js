@@ -37,6 +37,39 @@ const profiles = {
       options.leaves.size *= 1.44;
     }
   },
+  autumnBroad: {
+    preset: 'Oak Medium', spread: 1.02, yaw: .18, shoots: 10,
+    bark: 0x9c8468, foliage: 0x767631,
+    adjust(options) {
+      options.branch.start[1] = .27;
+      options.branch.angle[1] = 52;
+      options.branch.length[1] *= 1.35;
+      options.leaves.count = 18;
+      options.leaves.size *= 1.17;
+    }
+  },
+  autumnSparse: {
+    preset: 'Ash Large', spread: 1.06, yaw: .3, shoots: 13,
+    bark: 0xad987a, foliage: 0xa89039,
+    adjust(options) {
+      options.branch.start[1] = .30;
+      options.branch.angle[1] = 41;
+      options.branch.length[1] *= 1.22;
+      options.branch.radius[0] *= .70;
+      options.leaves.count = 2;
+      options.leaves.size *= .72;
+    }
+  },
+  autumnGold: {
+    preset: 'Ash Large', spread: .95, yaw: .46, shoots: 10,
+    bark: 0x9c8264, foliage: 0xb0992d,
+    adjust(options) {
+      options.branch.start[1] = .37;
+      options.branch.angle[1] = 49;
+      options.leaves.count = 19;
+      options.leaves.size *= 1.2;
+    }
+  },
   pine: {
     preset: 'Pine Medium', spread: 1.10, yaw: .35, shoots: 10,
     bark: 0xb8a38b, foliage: 0x3e5e49,
@@ -294,6 +327,7 @@ export function buildTreeModels(windTime) {
       color: profile.foliage, vertexColors: true, side: T.DoubleSide, shadowSide: T.DoubleSide, alphaTest
     });
     const nearbyLeaves = distantLeaves.clone();
+    for(const material of [distantLeaves,nearbyLeaves])material.userData.treeFoliage=true;
     // A distant texel blends several leaves with the gaps around them.
     // Keep that filtered coverage so the crown survives in the aerial view.
     distantLeaves.alphaTest = alphaTest * .29;
@@ -309,6 +343,7 @@ export function buildTreeModels(windTime) {
     };
     nearbyLeaves.customProgramCacheKey = () => 'campus-leaf-motion';
     const depth = new T.MeshDepthMaterial({alphaTest, side: T.DoubleSide});
+    if(id!=='pine')for(const material of [distantLeaves,nearbyLeaves,depth])material.userData.treeDeciduous=true;
     pending.push({leafSource, materials: [distantLeaves, nearbyLeaves, depth]});
     leavesMesh.material.dispose();
 

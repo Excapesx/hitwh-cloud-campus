@@ -21,7 +21,15 @@
   <nav id="hud" class="hud" aria-label="校园漫游控制" hidden>
     <div class="modes"><button id="walk" type="button" aria-pressed="false">第一人称</button><button id="orbit" type="button" aria-pressed="true">俯瞰全校</button></div>
     <div class="zoom" id="zoom"><button id="farther" type="button" aria-label="缩小">−</button><button id="nearer" type="button" aria-label="放大">+</button></div>
-    <div class="tools"><button id="directoryToggle" type="button" aria-controls="directory" aria-expanded="false">建筑目录</button><button id="weatherToggle" type="button" aria-label="打开时间与天气控制" aria-controls="weatherPanel" aria-expanded="false">天气 · 14:00</button><button id="referenceToggle" type="button">原图对照</button><button id="reset" type="button">复位</button><button id="labelsToggle" type="button" aria-pressed="true">标注</button><button id="rotateToggle" type="button" aria-pressed="false">自转</button><button id="tour" type="button" aria-pressed="false">地标巡览</button></div><span id="hint" aria-live="polite">拖拽旋转 · 滚轮缩放</span>
+    <div class="tools"><button id="directoryToggle" type="button" aria-controls="directory" aria-expanded="false">建筑目录</button><button id="aerialToggle" type="button" aria-controls="aerialTools">航拍机位</button><button id="weatherToggle" type="button" aria-label="打开时间与天气控制" aria-controls="weatherPanel" aria-expanded="false">天气 · 14:00</button><button id="referenceToggle" type="button">原图对照</button><button id="reset" type="button">复位</button><button id="labelsToggle" type="button" aria-pressed="true">标注</button><button id="rotateToggle" type="button" aria-pressed="false">自转</button><button id="tour" type="button" aria-pressed="false">地标巡览</button></div><span id="hint" aria-live="polite">拖拽旋转 · 滚轮缩放</span>
+  </nav>
+  <nav id="mottoTools" aria-label="校训石实拍机位" hidden>
+    <button id="exitMotto" type="button">返回主楼</button>
+    <button id="walkMotto" type="button">从这里漫游</button>
+  </nav>
+  <nav id="aerialTools" aria-label="航拍机位" hidden>
+    <select id="aerialSelect" aria-label="选择对照照片"></select>
+    <button id="exitAerial" type="button">返回全校</button>
   </nav>
   <aside id="weatherPanel" class="weather-panel" hidden aria-labelledby="weatherTitle">
     <div class="panel-heading"><h2 id="weatherTitle">时间与天气</h2><button id="weatherClose" type="button" aria-label="关闭时间与天气">关闭</button></div>
@@ -51,6 +59,7 @@
     <div class="panel-heading"><span id="detailKind"></span><button id="detailClose" type="button" aria-label="关闭建筑详情">关闭</button></div>
     <h2 id="detailTitle"></h2><p id="detailDescription"></p>
     <button id="axisView" type="button" hidden>查看完整中轴线</button>
+    <button id="mottoView" type="button" hidden>校训石实拍机位</button>
     <button id="colonnadeView" type="button" hidden>查看柱廊细节</button>
     <button id="displayView" type="button" hidden>查看校训石前立牌</button>
     <button id="walkHere" type="button">到附近漫游</button>

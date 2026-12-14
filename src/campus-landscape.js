@@ -54,6 +54,22 @@ export const gardenPads = [
 
 // Blocks of uneven canopy and the planted rows visible on the satellite images.
 // Counts are sampling budgets, not a census of individual trees.
+// Frontage silhouettes inferred from the ground photo, within the planted
+// strips visible behind the stone in the satellite imagery.
+export const mottoTreeSites = [
+  {distance:92.5,lateral:-6.6,size:4.9,form:'courtyard',heading:.59},
+  {distance:94,lateral:-10.3,size:5.0,form:'courtyard',heading:1.76},
+  {distance:85.5,lateral:-4.6,size:5.92,form:'autumnBroad',heading:2.9},
+  {distance:80.6,lateral:-5.2,size:4.35,form:'autumnBroad',heading:1.2},
+  {distance:74.5,lateral:-4.7,size:4.2,form:'courtyard',heading:2.3},
+  {distance:82.5,lateral:4.4,size:6.45,form:'autumnSparse',heading:1.47},
+  {distance:75.5,lateral:9.0,size:7.65,form:'autumnGold',heading:.73},
+  {distance:94.2,lateral:13.35,size:5.45,form:'courtyard',heading:4.2},
+  {distance:91.8,lateral:4.55,size:3.7,form:'courtyard',heading:3.28},
+  {distance:90.9,lateral:9.6,size:4.18,form:'autumnBroad',heading:2.23},
+  {distance:73.2,lateral:4.9,size:4.3,form:'courtyard',heading:1.06},
+];
+
 export const treeGroves = [
   {form:'pine',count:62,size:[5.5,9.2],area:[[-170,-139],[-132,-145],[-125,-104],[-142,-91],[-159,-95],[-181,-115]]},
   {form:'pine',count:94,size:[5.5,10],area:[[-212,-48],[-188,-74],[-161,-83],[-128,-78],[-116,-77],[-117,-46],[-167,-46]]},
@@ -62,13 +78,27 @@ export const treeGroves = [
   {form:'courtyard',count:39,size:[4.1,7.4],area:[[-11,-42],[20,-43],[30,-27],[35,-10],[24,9],[14,-2],[5,-13]]},
   {form:'courtyard',count:44,size:[3.2,6.1],area:[[38,-40],[66,-44],[72,-16],[71,21],[59,31],[49,13],[44,-11]]},
   {form:'courtyard',count:78,size:[4.2,9],area:[[34,45],[63,54],[91,61],[117,82],[106,103],[80,105],[55,102],[36,89]]},
+  {form:'plane',count:42,size:[6.8,9.7],area:[[23,172],[35,172],[36,183],[34,203],[37,216],[32,225],[23,230]]},
+  {form:'plane',count:47,size:[6.7,9.9],area:[[108,171],[119,173],[119,198],[117,217],[109,231],[102,233],[105,215],[113,197]]},
+  {form:'courtyard',count:16,size:[4.5,7.2],area:[[30,173],[42,174],[47,179],[42,187],[33,187]]},
   {form:'courtyard',count:44,size:[4,7],area:[[25,176],[40,174],[54,185],[63,209],[66,229],[57,240],[43,233],[29,217]]},
   {form:'courtyard',count:44,size:[4,7],area:[[90,175],[111,175],[119,190],[116,217],[105,234],[87,239],[77,223],[80,209]]},
-  {form:'plane',count:55,size:[6.1,9.8],area:[[25,250],[64,251],[65,280],[22,279]]},
-  {form:'plane',count:27,size:[5.9,8.5],area:[[79,254],[99,254],[98,281],[79,281]]},
+  {form:'courtyard',count:21,size:[4.7,7.3],area:[[22,225],[33,227],[47,233],[60,235],[63,242],[51,244],[32,240],[22,233]]},
+  {form:'courtyard',count:24,size:[4.6,7.6],area:[[81,240],[101,233],[113,222],[121,219],[119,232],[107,241],[91,246],[81,244]]},
+  {form:'plane',count:71,size:[6.8,9.8],area:[[25,249],[66,252],[65,280],[22,279]]},
+  {form:'plane',count:40,size:[6.4,9.4],area:[[78,252],[99,251],[97,281],[78,281]]},
+  {form:'plane',count:52,size:[6.4,9.4],area:[[24,286],[65,287],[65,306],[27,305],[20,300]]},
+  {form:'plane',count:29,size:[6.1,9.2],area:[[78,287],[97,287],[97,305],[79,305]]},
+  {form:'plane',count:44,size:[6.5,9.9],area:[[-11,245],[17,245],[18,279],[-14,279],[-15,253]]},
+  {form:'plane',count:56,size:[6.5,9.1],area:[[-118,236],[-77,234],[-53,235],[-19,235],[16,235],[15,239],[-44,240],[-84,239],[-119,241]]},
+  {form:'plane',count:41,size:[6.9,10],area:[[-125,188],[-117,174],[-104,163],[-85,156],[-75,160],[-79,186],[-82,197],[-115,200]]},
 ];
 
 export const hedges = [
+  [[66.8,202],[66.8,214],[66.8,222]],
+  [[76.1,200],[76.1,211],[76.1,222]],
+  [[23.6,234],[39.5,239],[56.7,242]],
+  [[89.3,245],[103.5,239.8],[113.8,232.2]],
   [[-150,-8],[-126,-8],[-105,-7],[-99,-4],[-99,4]],
   [[-150,18],[-131,18],[-107,19],[-98,20]],
   [[-144,-6],[-144,2],[-144,17]],[[-127,-7],[-127,3],[-127,17]],

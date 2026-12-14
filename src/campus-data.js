@@ -1,6 +1,7 @@
 import { boundary, coast, siteLayouts, wingPlans, familySites, willowSites, streets, footpaths, lakePlans } from './campus-plan.js';
 import { namedPonds } from './campus-landscape.js';
 import { polygonDistance } from './footprint.js';
+import { forecourtGround, forecourtSurface, podiumSurface } from './forecourt-layout.js';
 
 export const gateScale = .44;
 export const mainScale = {x:1.19, y:.82, z:.64};
@@ -13,16 +14,18 @@ export function colonnadePoint(angle, offset=0) {
 const axisX = siteLayouts.main[0], mainZ = siteLayouts.main[1], gateZ = siteLayouts.doorSouth[1];
 export const campusAxis = {
   origin:{x:axisX,z:mainZ}, end:{x:axisX,z:gateZ}, length:gateZ-mainZ,
-  front:{x:0,z:1}, right:{x:1,z:0}, yaw:0, colonnade:53, motto:105,
+  front:{x:0,z:1}, right:{x:1,z:0}, yaw:0, colonnade:53, motto:97.1,
   at(distance,lateral=0) {return {x:axisX+lateral,z:mainZ+distance};},
   project(x,z) {return {distance:z-mainZ,lateral:x-axisX};}
 };
 export const gatePoint = (x,z) => campusAxis.at(campusAxis.length+z,x);
-export const axisLayout = {promenadeWidth:5.8,avenueWidth:8.5,plazaX:9.5,plazaZ:7.1,treeRows:[8.6,16.8]};
+export const axisLayout = {promenadeWidth:5.8,avenueWidth:8.5,plazaCenter:103.7,plazaX:9.5,plazaZ:8.3,treeRows:[8.6,16.8]};
 // The installation was photographed more recently than the plan imagery.
 export const displayLayout = {distance:113.8,width:11.2,depth:3,plazaWidth:18,plazaEnd:118.5};
-export const axisTreeSites = [83,91,99,130,138,146,154,162,170].flatMap(distance=>
+export const axisTreeSites = [130,138,146,154,162,170].flatMap(distance=>
   axisLayout.treeRows.flatMap(lateral=>[-1,1].map(side=>({distance,lateral:lateral*side}))));
+// The camera stands between the commemorative display and the stone.
+export const mottoView = {stand:111.78,eye:1.39,aim:60,aimY:7.4,fov:23.2};
 
 const point = ([x,z]) => ({x,z});
 export const outline = boundary.map(point);
@@ -67,7 +70,12 @@ function naturalHeight(x,z) {
   const centralHill=hillMask*(5.3+1.5*Math.sin((x-11)*.095)*Math.cos((z-11)*.085));
   const dormRidge=14.2*taper((x-66)/42)*taper((16-z)/44)*taper((z+198)/55);
   const northHill=52*Math.exp(-(((x-80)/85)**2+((z+274)/63)**2))*taper((-z-192)/60);
-  return Math.max(0,rearSlope+centralHill+dormRidge,northHill);
+  // 探海路从学子路往东抬升，坡面一直延伸到北区东侧，而非独立抬高路面。
+  const tanhaiSlope=9.4*taper((x+58)/121)*Math.exp(-(((z+111)/42)**2));
+  // 学子餐厅东后方的车道经过同一片坡地，再越过望海园西侧缓坡顶。
+  const rearRoadCenter=-12+(x+18)*.29;
+  const canteenSlope=5.1*taper((x+44)/65)*(1-taper((x-36)/48))*Math.exp(-(((z-rearRoadCenter)/29)**2));
+  return Math.max(0,rearSlope+centralHill+dormRidge+tanhaiSlope+canteenSlope,northHill);
 }
 
 function lakeEdge(x,z,{points,minX,maxX,minZ,maxZ}) {
@@ -80,12 +88,20 @@ export function nearWater(x,z,margin=0) {
 }
 
 export function height(x,z) {
-  let y=naturalHeight(x,z);
+  let y=naturalHeight(x,z)+forecourtGround(x-axisX,z-mainZ);
   for(const lake of lakes) {
     const edge=lakeEdge(x,z,lake);
     if(edge<6)y=Math.min(y,lake.level-.6+(y-lake.level+.6)*taper(edge/6));
   }
   return y;
+}
+
+export function walkingHeight(x,z) {
+  const floor=height(x,z),{lateral,distance}=campusAxis.project(x,z);
+  if(Math.abs(lateral)>20.5||distance<7||distance>57.2)return floor;
+  const join=distance>=55.33&&Math.abs(lateral)<=2.89?.36:0;
+  const frontage=distance<=21&&Math.abs(lateral)<=20.5?.12:0;
+  return Math.max(floor,frontage,join,forecourtSurface(lateral,distance),podiumSurface(lateral,distance,campusAxis.colonnade,colonnadeLayout));
 }
 
 export const roadLines = streets.map(([name,width,points]) => ({name,width,points:points.map(point)}));

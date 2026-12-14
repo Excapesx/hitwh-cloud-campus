@@ -2,23 +2,41 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { surfaceMaterial } from './realism.js';
 import { sitePoint } from './footprint.js';
 import { xueziOutline } from './campus-plan.js';
+import { buildResearchBuilding } from './research-buildings.js';
 
 // Site rotation and dimensions are defined in campus-plan.js. Photo proportions
 // supply the façade details within those footprints.
 export const photoBuildings = {
-  library: { detail:'外倾椭圆窗墙、宽台阶、屋顶放射状玻璃天窗和蓝绿檐口灯' },
-  research1: { detail:'浅色中央穹顶、环窗鼓座、立柱与两翼顶层拱窗' },
+  library: {
+    detail:'浅灰色弧形窗格、挑空的凹入式玻璃门厅、通宽石阶、屋顶蓝玻璃与放射状天窗',
+    view:{u:0,v:13,y:6.8,radius:46,turn:.024,lift:.035,approach:27.9},
+  },
+  research1: {
+    detail:'西面和南面的三幅通高蓝玻璃、弧形柱廊、楼翼窄窗、顶层拱窗和三层环窗穹顶',
+    view:{u:-1,v:11.5,y:11.9,radius:57,turn:.11,lift:.16,mobileFit:1.26,approach:25.8},
+  },
+  research2: { detail:'与一号楼相邻的长楼、底层连续拱廊、竖窄窗与阶梯式檐口' },
+  wanghai: { detail:'白色四边楼翼、内院青绿色屋顶和浅色围合檐口' },
   gong: { detail:'红色圆顶与小塔、三角山花、绿色玻璃和柱廊阳台' },
-  ning: { detail:'门式外框、蓝色采光顶、内院及内退玻璃幕墙' },
-  zhi: { detail:'宁学楼下的暖红色外挑体量和玻璃入口' },
+  ning: {
+    detail:'朝向活动中心的东立面，包含白色方形门框、圆孔雨棚、内退玻璃幕墙和侧翼窄窗',
+    view:{u:-11.2,v:19.8,y:6.4,radius:24,turn:-.13,lift:-.085,mobileFit:1.16,approach:28.1},
+  },
+  zhi: { detail:'宁学楼东侧雨棚后方的玻璃入口' },
   incubator: { detail:'浅黄色多翼立面、白色竖饰与山花、灰石拱券基座' },
-  activity: { detail:'红褐色大门框、外侧斜墙和内院弧形玻璃门厅' },
+  activity: {
+    detail:'面向宁学楼的红砖入口柱、浅色三层侧翼和带红色横向格栅的弧形咖啡厅',
+    view:{u:1.6,v:5.7,y:5.7,radius:26.5,turn:.026,lift:.06,mobileFit:1.10,approach:21.4},
+  },
   gym: { detail:'玫砖红色顶部横梁、分格饰板、白色玻璃门厅和竖向窄窗' },
   ming: { detail:'奶黄色双翼、中央弧形窗列、红色小穹顶和两翼屋顶弧架' },
   xuezi: { detail:'西侧深色玻璃入口与金字招牌、浅色外墙、北侧长条采光顶和南侧内凹庭院' },
   xueziService: { detail:'卫星影像中的两栋低层红屋顶配套建筑' },
   xueyuan: { detail:'双侧阶梯、深挑门廊、圆柱和青绿色楼梯雨棚' },
-  store: { detail:'低层石材立面、拱形展窗、叠层檐口和玻璃门' },
+  store: {
+    detail:'朝学子路的浅色石材立面、分层壁柱、玻璃门和蓝色屋顶字',
+    view:{u:0,v:13.7,y:4.55,radius:22,turn:.045,lift:.085,approach:20.5},
+  },
   d5A: { detail:'浅色端墙、四列拱顶窗、中央阳台和门廊' },
   d6A: { detail:'暖黄色立面、粗凿石基座、通高壁柱网格、深色窗格、三角山花与修剪绿篱' },
   d6B: { detail:'暖黄色立面、粗凿石基座、通高壁柱网格与深色窗格' },
@@ -63,6 +81,9 @@ export function createPhotoBuildingKit({T,mesh,registerMesh,addCollider,addOutli
     cypress: new T.MeshStandardMaterial({color:0x254224,roughness:.9}),
     booth: surfaceMaterial(T,'plaster',{color:0xded4b8,roughness:.82}),
     metal: new T.MeshStandardMaterial({color:0x727980,roughness:.6,metalness:.35}),
+    graphite: new T.MeshStandardMaterial({color:0x41494d,roughness:.73}),
+    slate: surfaceMaterial(T,'stone',{color:0x68747b,roughness:.84}),
+    rust: surfaceMaterial(T,'plaster',{color:0xa64834,roughness:.86}),
   };
   for(const glass of [materials.blue,materials.green]){
     glass.userData.nightWindow=true;
@@ -156,10 +177,10 @@ export function createPhotoBuildingKit({T,mesh,registerMesh,addCollider,addOutli
         }
       }
     }
-    function stairs(u,v,width,run,rise,count) {
+    function stairs(u,v,width,run,rise,count,material=materials.gray,base=0) {
       for(let i=0;i<count;i++){
         const depth=run*(count-i)/count;
-        box(u,0,v+depth/2,width,rise*(i+1)/count,depth,materials.gray);
+        box(u,0,v+depth/2,width,base+rise*(i+1)/count,depth,material);
       }
     }
     function pediment(u,y,v,width,rise) {
@@ -169,7 +190,6 @@ export function createPhotoBuildingKit({T,mesh,registerMesh,addCollider,addOutli
       geo.translate(u,y,v);emit(geo,materials.ivory);
       entry.top=Math.max(entry.top,ground+y+rise);
     }
-    function cornice(v,width,y) {box(0,y,v,width,.27,1.25,materials.ivory);}
     function lettering(text,u,y,v,width,h,color='#b29552',vertical=false,angle=0) {
       const canvas=document.createElement('canvas');
       canvas.width=vertical?96:768;canvas.height=vertical?[...text].length*96:144;
@@ -192,15 +212,24 @@ export function createPhotoBuildingKit({T,mesh,registerMesh,addCollider,addOutli
       panel(u,.3,v+.04,width*.64,h-.48,materials.green,0,4);
       stairs(u,v+1.7,width*1.14,1.45,.35,3);
     }
-    function curvedLobby(v,width,h,color) {
-      drum(0,0,v,width/2,2,h,materials.blue);bounds(0,0,v,width,h,4);
-      drum(0,h*.58,v,width/2+.13,2.08,h*.22,color);
-      drum(0,h*.94,v,width/2+.15,2.13,.22,materials.ivory);
-      for(let i=0;i<11;i++){
-        const a=(i/10-.5)*Math.PI*.82;
-        box(Math.sin(a)*width/2,.3,v+Math.cos(a)*2.03,.16,h*.6,.17,color,false,a);
+    function curvedFace(point,start,end,bottom,top,material,segments) {
+      const vertices=[],indices=[];
+      for(let i=0;i<=segments;i++){
+        const t=start+(end-start)*i/segments;
+        for(const y of [bottom,top]){
+          const [x,z]=point(t,y);
+          vertices.push(x,y,z);
+        }
+        const k=i*2;
+        if(i<segments)indices.push(k,k+2,k+1,k+1,k+2,k+3);
       }
-      stairs(0,v+1.9,width*.67,1.35,.37,3);
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+      geo.setIndex(indices);geo.computeVertexNormals();
+      // Keep UVs on this strip so textured stone and plaster match the rest of the kit.
+      const uv=Array.from({length:segments+1},(_,i)=>[i/segments,0,i/segments,1]).flat();
+      geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      emit(geo,material);
     }
     function beamBetween(a,b,width,mat) {
       const vector=b.clone().sub(a);
@@ -247,11 +276,63 @@ export function createPhotoBuildingKit({T,mesh,registerMesh,addCollider,addOutli
     switch(id){
       case 'library': {
         const rx=w*.49,rz=d*.46;
-        drum(0,0,0,rx*.87,rz*.88,6.1,M.blue);
-        for(const y of [.65,3.35,5.8])drum(0,y,0,rx*.9,rz*.9,.42,M.ivory);
-        drum(0,6.1,0,rx*.91,rz*.92,7.6,M.ivory,1.1,true);
-        drum(0,13.7,0,rx,rz,.3,M.ivory,1,true);
-        const roofDeck=13.47;
+        const sill=4.98,lintel=7.97,roofDeck=13.8,mouth=Math.PI/7;
+        const stone=M.ivory,entryZ=rz*.69,platform=3.54;
+        const stoneFace=(angle,y)=>{
+          const scale=.91+.09*(y-sill)/(roofDeck-sill);
+          return [Math.sin(angle)*rx*scale,Math.cos(angle)*rz*scale];
+        };
+        drum(0,0,0,rx*.75,rz*.65,sill,M.graphite);
+        curvedFace(stoneFace,mouth,Math.PI*2-mouth,sill,lintel,stone,152);
+        curvedFace(stoneFace,0,Math.PI*2,lintel,roofDeck+.22,stone,176);
+        const [halfMouth,frontEdge]=stoneFace(mouth,lintel);
+        const lobbyW=2*halfMouth;
+        for(const side of [-1,1]){
+          box(side*halfMouth,platform,((frontEdge+entryZ)/2),.36,lintel-platform,frontEdge-entryZ,M.slate);
+        }
+        const soffit=new T.Shape([
+          new T.Vector2(-halfMouth,entryZ),new T.Vector2(halfMouth,entryZ),
+          ...Array.from({length:25},(_,i)=>new T.Vector2(...stoneFace(mouth-i*mouth/12,lintel))),
+        ]);
+        emit(new T.ShapeGeometry(soffit).rotateX(Math.PI/2).translate(0,lintel+.01,0),M.graphite);
+        box(0,0,entryZ+1.75,lobbyW+3,platform,3.8,M.slate);
+        box(0,platform,entryZ-.11,lobbyW+.13,lintel-platform,.62,M.graphite,true);
+        panel(0,platform+.07,entryZ+.23,lobbyW-.56,lintel-platform-.28,M.blue,0,12);
+        for(const y of [1.85,2.8,3.68]){
+          box(0,platform+y,entryZ+.365,lobbyW-.52,.055,.10,M.graphite);
+        }
+        box(0,platform+.055,entryZ+.395,lobbyW*.36,2.18,.08,M.graphite);
+        panel(0,platform+.09,entryZ+.46,lobbyW*.34,1.99,M.blue,0,4);
+        box(0,platform+2.42,entryZ+.49,lobbyW*.39,.91,.28,stone);
+        lettering('图 书 馆',0,platform+2.87,entryZ+.642,lobbyW*.34,.64,'#a78447');
+        for(const side of [-1,1]){
+          drum(side*lobbyW*.208,platform,entryZ+1.44,.23,.23,lintel-platform,stone);
+          for(const angle of [mouth+.23,mouth+.56,mouth+.90]){
+            const [u,v]=stoneFace(angle,sill);
+            drum(side*u*.935,0,v*.935,.29,.29,sill,stone);
+          }
+        }
+        const stepTop=entryZ+3.62,stepRun=10.85,stepWidth=w*.61,steps=21;
+        const stepBase=1.31,stepRise=platform-stepBase;
+        stairs(0,stepTop,stepWidth,stepRun,stepRise,steps,M.slate,stepBase);
+        for(const side of [-1,1]){
+          for(let i=0;i<steps;i++){
+            const depth=stepRun*(steps-i)/steps;
+            box(side*(stepWidth/2+.24),0,stepTop+depth/2,.48,stepBase+(i+1)*stepRise/steps+.64,depth,stone);
+          }
+          for(const lane of [.245,.46]){
+            const u=side*stepWidth*lane;
+            const posts=Array.from({length:6},(_,i)=>{
+              const t=(1+i*3.7)/steps;
+              const y=stepBase+(1-t)*stepRise;
+              const v=stepTop+t*stepRun;
+              box(u,y,v,.064,.87,.064,M.metal);
+              return new T.Vector3(u,y+.87,v);
+            });
+            beamBetween(posts[0],posts.at(-1),.068,M.metal);
+          }
+        }
+
         const deck=new T.Shape();
         deck.absellipse(0,0,rx,rz*1.012,0,Math.PI*2,false);
         for(const side of [-1,1]){
@@ -261,9 +342,9 @@ export function createPhotoBuildingKit({T,mesh,registerMesh,addCollider,addOutli
           drum(side*rx*.49,roofDeck-1.15,side*rz*.16,rx*.149,rz*.184,.16,M.darkRoof);
           drum(side*rx*.49,roofDeck-1.05,side*rz*.16,rx*.151,rz*.186,1.62,M.cream,1,true);
         }
-        const deckGeo=new T.ShapeGeometry(deck,60).rotateX(-Math.PI/2).translate(0,roofDeck+.56,0);
+        const deckGeo=new T.ShapeGeometry(deck,60).rotateX(-Math.PI/2).translate(0,roofDeck+.08,0);
         emit(deckGeo,M.roof);
-        const eyeRadius=rx*.27,roofY=roofDeck+.58;
+        const eyeRadius=rx*.27,roofY=roofDeck+.10;
         drum(0,roofY,0,eyeRadius+.13,eyeRadius+.13,.13,M.ivory);
         dome(0,roofY+.12,0,eyeRadius,1.34,roofGlass);
         for(let i=0;i<20;i++){
@@ -274,6 +355,15 @@ export function createPhotoBuildingKit({T,mesh,registerMesh,addCollider,addOutli
           }
         }
         box(eyeRadius*.94,roofY+.025,eyeRadius*.75,eyeRadius*.91,.12,.83,roofGlass,false,-.65);
+        for(const side of [-1,1]){
+          const screen=(a)=>[Math.sin(a)*rx*.94,Math.cos(a)*rz*.91];
+          const start=side<0?-.71:.043,end=side<0?-.043:.71;
+          curvedFace(screen,start,end,roofY+.23,roofY+1.34,roofGlass,22);
+          for(let i=0;i<=11;i++){
+            const a=start+(end-start)*i/11,[u,v]=screen(a);
+            box(u,roofY+.22,v,.075,1.15,.082,M.graphite);
+          }
+        }
         for(let i=0;i<3;i++){
           const a=i*Math.PI*2/3,b=(i+1)*Math.PI*2/3;
           const curve=new T.CatmullRomCurve3(Array.from({length:41},(_,j)=>{
@@ -282,65 +372,37 @@ export function createPhotoBuildingKit({T,mesh,registerMesh,addCollider,addOutli
           }));
           emit(new T.TubeGeometry(curve,60,.052,5,false),roofLamps[i]);
         }
-        for(let row=0;row<5;row++)for(let i=0;i<90;i++){
-          const a=(i/90)*Math.PI*2,y=6.91+row*1.34;
-          if(row===0&&Math.cos(a)>.96)continue;
-          const sin=Math.sin(a),cos=Math.cos(a);
-          const shellX=rx*.91,shellZ=rz*.92;
-          const r=1+.1*(y-6.1)/7.6;
-          const angle=Math.atan2(sin/shellX,cos/shellZ);
-          const slope=.1/7.6/Math.hypot(sin/shellX,cos/shellZ);
-          const geo=new T.BoxGeometry(1.03,.82,.035);
-          geo.rotateX(Math.atan(slope)).rotateY(angle);
-          geo.translate(sin*shellX*r+.042*Math.sin(angle),y,cos*shellZ*r+.042*Math.cos(angle));
-          emit(geo,M.blue);
+        const bays=84,pitch=Math.PI*2/bays;
+        for(let row=0;row<6;row++)for(let i=0;i<bays;i++){
+          const a=(i+.5)*pitch,y=5.83+row*1.37;
+          if(row<2&&(a<mouth+pitch*.45||a>2*Math.PI-mouth-pitch*.45))continue;
+          const pane=(t,h)=>{
+            const [u,v]=stoneFace(t,h);
+            return [u+Math.sin(t)*.028,v+Math.cos(t)*.028];
+          };
+          curvedFace(pane,a-pitch*.34,a+pitch*.34,y-.46,y+.46,M.graphite,2);
+          curvedFace((t,h)=>{
+            const [u,v]=pane(t,h);
+            return [u+Math.sin(t)*.014,v+Math.cos(t)*.014];
+          },a-pitch*.303,a+pitch*.303,y-.405,y+.405,M.blue,2);
         }
-        for(let i=0;i<70;i++){
-          const a=i/70*Math.PI*2;
-          box(Math.sin(a)*rx*.919,13.4,Math.cos(a)*rz*.923,.075,.74,.085,M.ivory,false,a);
-        }
-        const entryZ=rz*.84;
-        box(0,3.3,entryZ+1.04,w*.30,2.7,.48,M.blue);
-        panel(0,3.37,entryZ+1.3,w*.29,2.61,M.blue,0,7);
-        box(0,5.98,entryZ+1,w*.33,.35,2.4,M.ivory);
-        for(const s of [-1,1])drum(s*w*.13,3.25,entryZ+1.85,.23,.23,2.8,M.ivory);
-        stairs(0,entryZ+1,w*.33,9.7,3.25,19);
-        for(const s of [-1,1]){
-          for(let i=0;i<19;i++){
-            const step=9.7*(1-i/19);
-            box(s*w*.178,0,entryZ+1+step/2,.9,(i+1)*3.25/19+.15,step,M.cream);
-          }
-          for(let i=0;i<6;i++)box(s*w*.163,.3+i*.57,entryZ+9.7-i*1.64,.075,.94,.075,M.gray);
-          const rail=new T.BoxGeometry(.085,.085,10.2);
-          rail.rotateX(.32);rail.translate(s*w*.163,2.78,entryZ+5.85);emit(rail,M.gray);
-        }
-        // Narrow rectangles follow the oval for more faithful collision at its ends.
         for(let j=-4;j<=4;j++){
-          const vz=j*rz/4.5,half=rx*.9*Math.sqrt(1-(vz/rz)**2);
-          bounds(0,0,vz,2*half,6.1,rz/4.48);
+          const vz=j*rz*.65/4.5,half=rx*.75*Math.sqrt(1-(vz/(rz*.65))**2);
+          bounds(0,0,vz,2*half,sill,rz*.65/4.5);
         }
         break;
       }
-      case 'research1': {
-        const front=d*.29;
-        for(const side of [-1,1])for(const end of [-1,1]){
-          mass(side*w*.265,end*d*.32,w*.47,d*.25,14,M.cream,{rows:5,arches:true,angle:side*end*.22});
+      case 'research1':
+      case 'research2':
+        buildResearchBuilding(id,{T,emit,box,drum,panel,arch,curvedFace,bounds,M,w,d});
+        break;
+      case 'wanghai': {
+        for(const side of [-1,1]){
+          mass(0,side*d*.36,w,d*.28,12.4,M.ivory,{rows:4,columns:9});
+          mass(side*w*.39,0,w*.22,d*.48,12.4,M.ivory,{rows:4,columns:3});
         }
-        mass(0,0,w*.40,d*.74,17.8,M.cream,{rows:5,front:false});
-        const r=w*.157;
-        drum(0,17.8,d*.08,r*1.07,r*1.07,2.8,M.ivory);
-        for(let i=0;i<24;i++){
-          const a=i/24*Math.PI*2;
-          panel(Math.sin(a)*r*1.08,18.2,d*.08+Math.cos(a)*r*1.08,.75,1.8,M.blue,a);
-        }
-        drum(0,20.6,d*.08,r*1.13,r*1.13,.35,M.ivory);
-        dome(0,20.94,d*.08,r,5.25,M.ivory);
-        drum(0,26.05,d*.08,.1,.1,1.55,M.gray);
-        for(let i=-2;i<=2;i++)arch(i*w*.067,6.2,front+.63,w*.05,7.8);
-        for(let i=-3;i<=3;i++)box((i+.48)*w*.067,5.6,front+.8,.25,8.6,.62,M.ivory);
-        box(0,14.22,front+.63,w*.43,.26,.74,M.ivory);
-        for(let i=-3;i<=3;i++)panel(i*w*.056,14.76,front+.31,.76,1.84,M.blue);
-        porch(0,front+.25,w*.31,4.5);
+        box(0,10.25,0,w*.48,.35,d*.43,M.teal);
+        for(let i=-3;i<=3;i++)box(i*w*.062,10.605,0,.07,.065,d*.43,M.ivory);
         break;
       }
       case 'gong': {
@@ -365,33 +427,86 @@ export function createPhotoBuildingKit({T,mesh,registerMesh,addCollider,addOutli
         break;
       }
       case 'ning': {
-        mass(-1.1,1.7,41.8,8.6,12.7,M.ivory,{rows:4,columns:14});
-        mass(-1.4,20.1,46,8.3,12.5,M.ivory,{rows:4,columns:14});
-        mass(-11,10.8,6.4,11.3,12.7,M.ivory,{rows:4,columns:3});
-        mass(13.1,10.8,6.5,11.3,12.7,M.ivory,{rows:4,columns:3});
-        mass(-12.2,-16.9,10.7,12.2,10.9,M.ivory,{rows:3,columns:4});
-        mass(1.9,-17,20.4,13.1,10.1,M.ivory,{rows:3,columns:7});
-        mass(-9,-8.9,5.7,6.6,6.5,M.ivory,{rows:2,columns:3});
-        const eyeX=.6,eyeZ=-17.1,r=4.8;
-        drum(eyeX,10.1,eyeZ,r+.32,r+.32,.62,M.ivory);
-        drum(eyeX,10.72,eyeZ,r,r,.2,roofGlass);
-        for(let i=0;i<16;i++){
-          const a=i*Math.PI/8;
-          const rib=new T.BoxGeometry(.045,.064,r*2).rotateY(a);
-          rib.translate(eyeX,10.94,eyeZ);emit(rib,M.ivory);
+        // Roof bars are in the satellite axes. The door and canopy below use
+        // the east-facing façade coordinates (local +Z is toward 学子路).
+        const bar=(x,z,width,depth,h,options)=>mass(-z,x,width,depth,h,M.ivory,{...options,angle:-Math.PI/2});
+        bar(-3.8,1.7,36.4,8.6,12.7,{rows:4,columns:12});
+        bar(-4.25,20.1,40.3,8.3,12.5,{rows:4,columns:13,front:false});
+        for(const y of [1.58,3.85,6.14,8.41,10.68]){
+          for(const v of [-14.45,5.78])panel(-24.26,y,v,18.5,1.15,M.blue,-Math.PI/2,13);
         }
-        panel(20.0,1.1,1.6,6.8,10.5,M.blue,Math.PI/2,8);
-        box(20.1,11.29,1.6,3.2,.42,8.2,M.ivory);
-        const hood=new T.RingGeometry(1.25,1.4,32).rotateX(-Math.PI/2);
-        hood.translate(20.95,11.27,1.6);emit(hood,M.gray);
-        box(-1.4,.08,10.6,20.8,.14,10.7,M.gray);
+        bar(-11,10.8,6.4,11.3,12.7,{rows:4,columns:3});
+        bar(12.35,10.8,3.5,11.3,12.7,{rows:4,columns:2});
+        bar(-13.15,-13.7,8.7,10.3,11.25,{rows:4,columns:4});
+        bar(.15,-17.75,21.8,11,9.6,{rows:3,columns:8});
+        bar(-4.3,-12.75,11.1,6.05,9.58,{rows:3,columns:4});
+        bar(-8.15,-7.4,5.9,7.1,6.55,{rows:2,columns:3});
+        const eyeX=16.1,eyeZ=4.15,r=5.05;
+        drum(eyeX,9.66,eyeZ,r+.25,r+.25,.37,M.ivory);
+        drum(eyeX,10.03,eyeZ,r,r,1.45,M.blue);
+        drum(eyeX,11.48,eyeZ,r+.17,r+.17,.22,M.ivory);
+        drum(eyeX,11.70,eyeZ,r-.22,r-.22,.10,M.roof);
+        drum(eyeX,11.69,eyeZ,r+.04,r+.04,.27,M.gray,1,true);
+        for(let i=0;i<30;i++){
+          const a=i*Math.PI/15;
+          box(eyeX+Math.sin(a)*(r+.01),10.15,eyeZ+Math.cos(a)*(r+.01),.075,1.25,.09,M.metal,false,a);
+        }
+
+        const atrium=-11.2,outer=23.35,back=14.55,canopyY=11.8,canopyH=.74;
+        const hoodWidth=11.4,eye=2.02,eyeV=20.1;
+        const hood=new T.Shape([
+          new T.Vector2(atrium-hoodWidth/2,-outer),new T.Vector2(atrium+hoodWidth/2,-outer),
+          new T.Vector2(atrium+hoodWidth/2,-back),new T.Vector2(atrium-hoodWidth/2,-back),
+        ]);
+        const aperture=new T.Path();
+        aperture.absarc(atrium,-eyeV,eye,0,Math.PI*2,true);
+        hood.holes.push(aperture);
+        emit(new T.ExtrudeGeometry(hood,{depth:canopyH,bevelEnabled:false,curveSegments:28})
+          .rotateX(-Math.PI/2).translate(0,canopyY,0),M.ivory);
+        const rim=new T.RingGeometry(eye,eye+.15,64).rotateX(Math.PI/2);
+        emit(rim.translate(atrium,canopyY-.012,eyeV),M.graphite);
+        // Soffit panels stop either side of the open circular cut-out.
+        for(const u of [-4.4,-3.2,-1.2,0,1.2,3.2,4.4]){
+          const cut=Math.abs(u)<eye?Math.sqrt(eye*eye-u*u)+.14:0;
+          const ranges=cut?[[back,eyeV-cut],[eyeV+cut,outer]]:[[back,outer]];
+          for(const [from,to] of ranges)box(atrium+u,canopyY-.025,(to+from)/2,.19,.024,to-from,M.gray);
+        }
+        for(const u of [-21.5,-18.1,-6.1,1.9]){
+          box(u,0,21.75,.55,3.16,.55,M.slate,true);
+        }
+        const faceHeight=canopyY+canopyH;
+        // The two white end frames stand clear of the glass. The south wing
+        // carries the opening on its end and the small slots along the atrium.
+        for(const [u,width] of [[-20.85,7.9],[-1.76,7.48]]){
+          const inner=width*.62,side=(width-inner)*.5;
+          box(u,3.05,18.62,width,faceHeight-3.05,5.62,M.ivory,true);
+          box(u,3.05,22.47,width,.82,2.16,M.ivory);
+          box(u,9.48,22.47,width,faceHeight-9.48,2.16,M.ivory);
+          for(const s of [-1,1])box(u+s*(inner+side)/2,3.87,22.47,side,5.61,2.16,M.ivory);
+          panel(u,4.13,21.48,inner-.21,5.13,M.blue,0,4);
+          for(let y=4.8;y<9.26;y+=.95)box(u,y,21.61,inner-.19,.05,.085,M.metal);
+          for(let y=4.31;y<5.35;y+=.22)box(u,y,23.45,inner,.043,.05,M.metal);
+        }
+        box(-16.9,3.05,18.38,.33,canopyY-3.05,8.47,M.ivory);
+        for(let i=0;i<7;i++)for(const row of [0,1]){
+          panel(-16.72,4.35+row*2.5,15+i*.93,.27,1.7,M.graphite,Math.PI/2);
+        }
+        box(atrium,0,19.3,11.15,2.74,8.7,M.slate);
+        stairs(atrium,23.64,10.6,1.02,.71,5,M.slate,2.03);
+        box(-10.6,.08,1.4,10.7,.14,20.8,M.gray);
+        bounds(atrium,canopyY,18.95,hoodWidth,canopyH,outer-back);
         break;
       }
       case 'zhi': {
-        mass(0,0,w,d,8.8,M.ivory,{rows:3,front:false});
-        panel(w/2+.04,.75,0,d*.84,6.4,M.blue,Math.PI/2,8);
-        box(w/2+.15,7.6,0,.58,.38,d*.94,M.ivory);
-        box(0,8.75,0,w*.89,.18,d*.87,roofGlass);
+        const front=d/2,base=1.1,h=10.4;
+        box(0,base,0,w,h-base,d,M.graphite,true);
+        panel(0,base+.06,front+.025,w-.24,h-base-.25,M.blue,0,12);
+        for(let y=2.7;y<h-.3;y+=1.45)box(0,y,front+.17,w-.18,.063,.07,M.metal);
+        for(let i=-4;i<=4;i++){
+          box(i*.91,base,front+.165,.068,h-base-.16,.08,M.metal);
+        }
+        box(0,base,front+.205,3.05,2.23,.095,M.graphite);
+        panel(0,base+.08,front+.29,2.82,2.04,M.blue,0,4);
         break;
       }
       case 'incubator': {
@@ -402,32 +517,87 @@ export function createPhotoBuildingKit({T,mesh,registerMesh,addCollider,addOutli
         break;
       }
       case 'activity': {
-        const front=d*.415,beamY=11.05;
-        mass(0,-d*.35,w*.94,d*.26,9.3,M.cream,{rows:3,base:M.frameRed});
-        for(const s of [-1,1]){
-          mass(s*w*.36,-d*.075,w*.27,d*.77,9.4,M.cream,{rows:3,base:M.frameRed,stripes:true});
-          for(let i=0;i<8;i++)box(s*w*.221,0,(i/7-.5)*d*.68-d*.075,.44,9.6,.34,M.frameRed);
-          box(s*w*.36,9.35,-d*.075,w*.28,.58,d*.78,M.frameRed);
+        const front=d*.496,wingW=w*.251,wingD=d*.973,h=10.55;
+        const back=-d*.445,courtTop=2.38;
+        mass(0,back,w*.98,d*.10,h+.33,M.rust,{rows:3,columns:9});
+        for(const side of [-1,1]){
+          const u=side*w*.367,v=front-wingD/2,inner=u-side*wingW/2;
+          mass(u,v,wingW,wingD,h,M.cream,{rows:3,columns:3,base:M.rust,front:false});
+          box(u,9.13,v,wingW+.20,1.55,wingD+.12,M.rust);
+          for(let i=0;i<=10;i++){
+            const along=front-.15-i*(wingD-.62)/10;
+            box(inner-side*.11,1.54,along,.32,8.64,.37,M.rust);
+          }
+          box(u,1.48,front+.055,wingW+.09,.43,.14,M.rust);
+          for(let row=0;row<3;row++){
+            for(const offset of [-.25,0,.25]){
+              panel(u+offset*wingW,1.95+row*2.54,front+.136,1.24,1.69,M.blue,0,2);
+            }
+          }
         }
-        curvedLobby(-d*.13,w*.46,4.3,M.frameRed);
-        // Photo 14 shows the courtyard lobby through this separate outer frame.
-        box(0,beamY,front,w*.99,1.77,1.5,M.frameRed);
-        for(const f of [-.449,-.15,.145])box(w*f,.34,front,w*.065,beamY-.34,1.48,M.frameRed,true);
-        const edge=new T.Shape([
-          new T.Vector2(w*.355,.34),new T.Vector2(w*.492,.34),
-          new T.Vector2(w*.495,beamY+1.77),new T.Vector2(w*.38,beamY+1.77)
-        ]);
-        const upright=new T.ExtrudeGeometry(edge,{depth:d*.31,bevelEnabled:false});
-        upright.translate(0,0,front+.72-d*.31);emit(upright,M.frameRed);
-        bounds(w*.425,.34,front-d*.155+.72,w*.14,beamY+1.43,d*.31);
-        box(0,.05,front,w*.98,.28,2.1,M.gray);
-        lettering('大学生活动中心',w*.145,3.4,front+.79,.45,2.72,'#dedbd1',true);
-        entry.top=Math.max(entry.top,ground+beamY+1.77);
+        const rx=5.65,rz=6.6,center=-3.8,curveEnd=Math.PI/2;
+        const arc=(padding=0)=>(a)=>[Math.sin(a)*(rx+padding),center+Math.cos(a)*(rz+padding)];
+        const lobby=(padding)=>{
+          const points=Array.from({length:33},(_,i)=>new T.Vector2(...arc(padding)(-curveEnd+i*Math.PI/32)));
+          points.push(new T.Vector2(rx+padding,-9.45),new T.Vector2(-rx-padding,-9.45));
+          return new T.Shape(points.map(({x,y})=>new T.Vector2(x,-y)));
+        };
+        const slab=(y,thickness,padding,material)=>{
+          const geo=new T.ExtrudeGeometry(lobby(padding),{depth:thickness,bevelEnabled:false});
+          emit(geo.rotateX(-Math.PI/2).translate(0,y,0),material);
+        };
+        curvedFace(arc(),-curveEnd,curveEnd,courtTop,courtTop+2.94,M.blue,48);
+        for(let i=0;i<=22;i++){
+          const a=-curveEnd+i*Math.PI/22;
+          const [u,v]=arc(.046)(a);
+          box(u,courtTop,v,.083,2.94,.083,M.graphite);
+        }
+        for(const y of [courtTop+.98,courtTop+2.18]){
+          curvedFace(arc(.042),-curveEnd,curveEnd,y,y+.069,M.graphite,48);
+        }
+        for(const s of [-1,1])box(s*rx,courtTop,-6.63,.21,5.23,5.66,M.cream);
+        slab(courtTop+2.93,.31,.42,M.ivory);
+        for(let i=0;i<7;i++){
+          const y=5.66+i*.286,pad=.21-i*.011;
+          curvedFace(arc(pad),-curveEnd,curveEnd,y,y+.165,M.rust,48);
+          for(const side of [-1,1])box(side*(rx+pad),y,-6.63,.17,.165,5.66,M.rust);
+        }
+        for(let i=0;i<=12;i++){
+          const a=-curveEnd+i*Math.PI/12,[u,v]=arc(-.05)(a);
+          box(u,5.64,v,.16,2.2,.19,M.frameRed);
+        }
+        slab(7.7,.19,.21,M.rust);
+        slab(7.89,.12,-.03,M.roof);
+        bounds(0,courtTop,-3.9,2*rx,5.5,10.9);
+        box(0,0,center+4,13.45,courtTop,10.52,M.slate);
+        const stepZ=center+9.2;
+        stairs(0,stepZ,13.45,3.56,courtTop-1.69,7,M.slate,1.69);
+        for(const side of [-1,1]){
+          box(side*5.63,courtTop,4.28,1.54,.16,1.42,M.ivory);
+          dome(side*5.63,courtTop+.18,4.28,.68,1.0,M.hedge);
+        }
+        for(const [label,a] of [['wowo',-.47],['coffee',.44]]){
+          const [u,v]=arc(.28)(a),heading=Math.atan2(Math.sin(a)/rx,Math.cos(a)/rz);
+          lettering(label,u,5.91,v,3.25,.74,'#dfded3',false,heading);
+        }
+        emit(new T.RingGeometry(.37,.41,36).translate(0,5.94,center+rz+.265),M.ivory);
+        const pillar=w*.233,towerTop=11.65;
+        box(pillar,0,front-.64,1.44,towerTop,1.58,M.rust,true);
+        box(pillar,3.92,front+.157,1.02,5.64,.095,M.cream);
+        lettering('大学生活动中心',pillar,6.74,front+.218,.87,5.26,'#34302a',true);
+        box(0,8.75,front-.50,w*.558,1.65,1.10,M.rust);
+        box(-w*.228,0,front-.50,1.18,8.80,1.09,M.rust,true);
         break;
       }
       case 'gym': {
-        mass(-w*.26,-d*.021,w*.48,d*.86,8.6,M.rose,{rows:3,columns:9});
-        mass(w*.288,-d*.02,w*.42,d*.9,12.2,M.rose,{rows:3,columns:8,front:false});
+        const roofSheet=new T.MeshStandardMaterial({color:0x91aebc,roughness:.75,metalness:.09});
+        mass(-w*.255,-d*.02,w*.485,d*.862,10.2,M.rose,{rows:3,columns:9});
+        mass(w*.248,-d*.02,w*.467,d*.875,10.35,M.rose,{rows:3,columns:8,front:false});
+        box(-w*.255,10.365,-d*.02,w*.476,.16,d*.85,roofSheet);
+        box(w*.248,10.515,-d*.02,w*.458,.16,d*.86,roofSheet);
+        for(const u of [-w*.255,w*.248]){
+          for(const v of [-d*.234,0,d*.218])box(u,u<0?10.53:10.68,v,w*.45,.028,.12,M.metal);
+        }
         const headerX=w*.185,headerWidth=w*.63,trimZ=d*.487;
         box(headerX,10.46,d*.414,headerWidth,2.15,2.89,M.rose);
         for(let i=1;i<18;i++)box(headerX+(i/18-.5)*headerWidth,10.47,trimZ,.031,2.13,.033,M.roseJoint);
@@ -586,17 +756,37 @@ export function createPhotoBuildingKit({T,mesh,registerMesh,addCollider,addOutli
         break;
       }
       case 'store': {
-        const v=d*.43;
-        mass(0,-d*.03,w*.96,d*.91,6.65,M.ivory,{rows:2,front:false});
-        cornice(v,w,6.51);
-        for(let i=-4;i<=4;i++){
-          const u=i*w*.104;
-          if(i%2===0)arch(u,.55,v+.085,w*.075,4.25);
-          else panel(u,1.02,v+.08,w*.061,3.2,M.green,0,2);
-          box(u+w*.051,0,v+.17,.29,6.4,.36,M.ivory);
+        const face=d*.483,h=7.32;
+        mass(0,-.17,w*.988,d*.976,h,M.ivory,{rows:2,front:false,glass:M.green});
+        box(-.15,h+.06,-3.4,5.25,.47,d*.54,M.gray);
+        box(0,6.8,face+.12,w,.19,.42,M.ivory);
+        box(0,7.35,face+.13,w*1.016,.23,.5,M.ivory);
+        for(const side of [-1,1]){
+          const u=side*w*.39,span=w*.225,v=face+.2;
+          box(u,0,v,span,8.17,.49,M.ivory,true);
+          for(const [y,t] of [[.21,.16],[.66,.13],[6.27,.15],[7.37,.24],[8.13,.23]]){
+            box(u,y,v+.24,span+.22,t,.37,M.ivory);
+          }
+          arch(u,4.45,v+.261,1.94,1.73,M.green);
+          panel(u,.78,v+.27,1.96,2.04,M.green,0,3);
         }
-        porch(0,v+.11,w*.26,2.8);
-        lettering('大学生服务区',0,6.11,v+.73,w*.47,.69,'#30667d');
+        for(const u of [-4.1,-1.42,1.42,4.1]){
+          const v=face+.195;
+          box(u,.18,v,.61,6.43,.49,M.ivory);
+          box(u,.15,v+.13,.84,.36,.65,M.slate);
+          for(let i=0;i<6;i++)box(u,.88+i*.69,v+.26,.62,.028,.04,M.gray);
+          for(const y of [4.48,5.48,6.56])box(u,y,v+.12,.82,.17,.65,M.ivory);
+        }
+        for(const u of [-2.76,0,2.76]){
+          panel(u,4.3,face+.075,1.97,1.39,M.green,0,3);
+          box(u,4.2,face+.21,2.14,.12,.26,M.ivory);
+          panel(u,u===0?.53:1.05,face+.078,2.05,u===0?2.65:2.14,M.green,0,3);
+        }
+        box(0,0,face+.76,4.35,.52,1.19,M.slate);
+        stairs(0,face+1.34,4.35,.83,.52,4,M.slate);
+        for(const u of [-3.75,-1.5,1.5,3.75])box(u,7.49,face+.049,.054,.58,.06,M.metal);
+        lettering('大学生服务区',0,8.10,face+.10,9.09,1.16,'#345e7b');
+        entry.top=Math.max(entry.top,ground+8.6);
         break;
       }
       case 'd5A': {
